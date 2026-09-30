@@ -6,6 +6,7 @@ node_modules
 static/local/custom.css
 build
 tmp
+backups/
 *.ini
 *.db
 

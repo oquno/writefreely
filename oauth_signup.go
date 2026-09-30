@@ -14,14 +14,15 @@ import (
 	"crypto/sha256"
 	"encoding/hex"
 	"fmt"
-	"github.com/writeas/impart"
-	"github.com/writeas/web-core/auth"
-	"github.com/writeas/web-core/log"
-	"github.com/writefreely/writefreely/page"
 	"html/template"
 	"net/http"
 	"strings"
 	"time"
+
+	"github.com/writeas/impart"
+	"github.com/writeas/web-core/auth"
+	"github.com/writeas/web-core/log"
+	"github.com/writefreely/writefreely/page"
 )
 
 type viewOauthSignupVars struct {
@@ -83,6 +84,7 @@ func (p oauthSignupPageParams) HashTokenParams(key string) string {
 	hasher.Write([]byte(p.TokenRemoteUser))
 	hasher.Write([]byte(p.ClientID))
 	hasher.Write([]byte(p.Provider))
+	hasher.Write([]byte(p.InviteCode))
 	return hex.EncodeToString(hasher.Sum(nil))
 }
 
@@ -101,6 +103,15 @@ func (h oauthHandler) viewOauthSignup(app *App, w http.ResponseWriter, r *http.R
 		return impart.HTTPError{Status: http.StatusBadRequest, Message: "Request has been tampered with."}
 	}
 	tp.TokenHash = tp.HashTokenParams(h.Config.Server.HashSeed)
+	if !app.cfg.App.OpenRegistration {
+		invite, err := app.db.GetUserInvite(tp.InviteCode)
+		if err != nil {
+			return h.showOauthSignupPage(app, w, r, tp, fmt.Errorf("Registration is closed"))
+		}
+		if !invite.Active(app.db) {
+			return h.showOauthSignupPage(app, w, r, tp, fmt.Errorf("Invite link has expired."))
+		}
+	}
 	if err := h.validateOauthSignup(r); err != nil {
 		return h.showOauthSignupPage(app, w, r, tp, err)
 	}
