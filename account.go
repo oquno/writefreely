@@ -133,14 +133,14 @@ func signup(app *App, w http.ResponseWriter, r *http.Request) (*AuthUser, error)
 
 func signupWithRegistration(app *App, signup userRegistration, w http.ResponseWriter, r *http.Request) (*AuthUser, error) {
 	reqJSON := IsJSON(r)
-	if !app.cfg.App.OpenRegistration {
-		invite, err := app.db.GetUserInvite(signup.InviteCode)
-		if err != nil {
-			return nil, impart.HTTPError{http.StatusForbidden, "Registration is closed"}
-		}
-		if !invite.Active(app.db) {
-			return nil, impart.HTTPError{http.StatusNotFound, "Invite link has expired."}
-		}
+
+	// Signup checks are enforced here to keep them from being bypassed on different endpoints.
+	if app.cfg.App.DisablePasswordAuth {
+		return nil, ErrDisabledPasswordAuth
+	}
+	// Closed registration requires a valid, active invite code.
+	if err := app.canRegister(signup.InviteCode); err != nil {
+		return nil, err
 	}
 
 	// Validate required params (alias)
@@ -389,7 +389,7 @@ func webLogin(app *App, w http.ResponseWriter, r *http.Request) error {
 		// Retain post-login URL if one was given
 		redirectTo := "/login"
 		postLoginRedirect := r.FormValue("to")
-		if postLoginRedirect != "" {
+		if postLoginRedirect != "" && strings.HasPrefix(postLoginRedirect, "/") && !strings.HasPrefix(postLoginRedirect, "//") {
 			redirectTo += "?to=" + postLoginRedirect
 		}
 
@@ -408,7 +408,7 @@ func login(app *App, w http.ResponseWriter, r *http.Request) error {
 	verbose := r.FormValue("all") == "true" || r.FormValue("verbose") == "1" || r.FormValue("verbose") == "true" || (reqJSON && oneTimeToken != "")
 
 	redirectTo := r.FormValue("to")
-	if redirectTo == "" {
+	if redirectTo == "" || !strings.HasPrefix(redirectTo, "/") || strings.HasPrefix(redirectTo, "//") {
 		if app.cfg.App.SingleUser {
 			redirectTo = "/me/new"
 		} else {
