@@ -708,23 +708,6 @@ func (db *datastore) CreatePost(userID, collID int64, post *SubmittedPost) (*Pos
 		if collID > 0 {
 			ownerCollID.Int64 = collID
 			ownerCollID.Valid = true
-			var slugVal string
-			if post.Slug != nil && *post.Slug != "" {
-				slugVal = getSlug(*post.Slug, post.Language.String)
-			} else {
-				if post.Title != nil && *post.Title != "" {
-					slugVal = getSlug(*post.Title, post.Language.String)
-					if slugVal == "" {
-						slugVal = getSlug(*post.Content, post.Language.String)
-					}
-				} else {
-					slugVal = getSlug(*post.Content, post.Language.String)
-				}
-			}
-			if slugVal == "" {
-				slugVal = friendlyID
-			}
-			slug = sql.NullString{slugVal, true}
 		}
 	}
 
@@ -743,6 +726,26 @@ func (db *datastore) CreatePost(userID, collID int64, post *SubmittedPost) (*Pos
 				created = created.UTC()
 			}
 		}
+	}
+
+	if ownerCollID.Valid {
+		var slugVal string
+		if post.Slug != nil && *post.Slug != "" {
+			slugVal = getSlug(*post.Slug, post.Language.String)
+		} else if post.Title != nil && shouldPreferDateSlug(*post.Title) {
+			slugVal = created.In(time.Local).Format("20060102")
+		} else if post.Title != nil && *post.Title != "" {
+			slugVal = getSlug(*post.Title, post.Language.String)
+			if slugVal == "" {
+				slugVal = getSlug(*post.Content, post.Language.String)
+			}
+		} else {
+			slugVal = getSlug(*post.Content, post.Language.String)
+		}
+		if slugVal == "" {
+			slugVal = friendlyID
+		}
+		slug = sql.NullString{slugVal, true}
 	}
 
 	stmt, err := db.Prepare("INSERT INTO posts (id, slug, title, content, text_appearance, language, rtl, privacy, owner_id, collection_id, created, updated, view_count) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, " + db.now() + ", ?)")

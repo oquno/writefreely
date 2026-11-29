@@ -3,10 +3,38 @@ package writefreely
 import (
 	"context"
 	"database/sql"
+	"strings"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 )
+
+func TestCreatePostDateSlug(t *testing.T) {
+	app, _ := newTemplateTestApp(t, nil)
+	u, coll, _ := createTemplateTestUser(t, app, "dateslug")
+	title, content, created := "日本語のタイトル", "本文", "2024-01-02T15:04:05Z"
+	createdTime, err := time.Parse(time.RFC3339, created)
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := createdTime.In(time.Local).Format("20060102")
+	post := &SubmittedPost{Title: &title, Content: &content, Created: &created}
+	first, err := app.db.CreatePost(u.ID, coll.ID, post)
+	if err != nil || first.Slug.String != want {
+		t.Fatalf("first post: slug = %v, error = %v; want %q", first, err, want)
+	}
+	second, err := app.db.CreatePost(u.ID, coll.ID, post)
+	if err != nil || second.Slug.String == want || !strings.HasPrefix(second.Slug.String, want) {
+		t.Fatalf("duplicate date: post = %v, error = %v", second, err)
+	}
+	custom := "custom-slug"
+	post.Slug = &custom
+	explicit, err := app.db.CreatePost(u.ID, coll.ID, post)
+	if err != nil || explicit.Slug.String != custom {
+		t.Fatalf("explicit slug: post = %v, error = %v; want %q", explicit, err, custom)
+	}
+}
 
 func TestOAuthDatastore(t *testing.T) {
 	if !runMySQLTests() {
