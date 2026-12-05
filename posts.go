@@ -1749,11 +1749,11 @@ func (p *Post) IsMonospace() bool {
 }
 
 func (rp *RawPost) UserFacingCreated() string {
-	return rp.Created.Format(postMetaDateFormat)
+	return rp.Created.UTC().Format("2006-01-02T15:04:05")
 }
 
 func (rp *RawPost) Created8601() string {
-	return rp.Created.Format("2006-01-02T15:04:05Z")
+	return rp.Created.UTC().Format(postMetaDateFormat)
 }
 
 func (rp *RawPost) Updated8601() string {

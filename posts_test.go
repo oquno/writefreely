@@ -12,10 +12,20 @@ package writefreely
 
 import (
 	"testing"
+	"time"
 
 	"github.com/guregu/null/zero"
 	"github.com/stretchr/testify/assert"
 )
+
+func TestRawPostCreatedForMeta(t *testing.T) {
+	for _, offset := range []int{0, 9 * 60 * 60, -7 * 60 * 60} {
+		created := time.Date(2026, 12, 6, 12, 34, 56, 0, time.UTC).In(time.FixedZone("test", offset))
+		post := RawPost{Created: created}
+		assert.Equal(t, "2026-12-06T12:34:56", post.UserFacingCreated())
+		assert.Equal(t, "2026-12-06T12:34:56Z", post.Created8601())
+	}
+}
 
 func TestPostSummary(t *testing.T) {
 	testCases := map[string]struct {
